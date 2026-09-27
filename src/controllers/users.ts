@@ -1,39 +1,71 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import type { Request, Response } from "express";
-
-interface User {
-  name: string;
-  about: string;
-  avatar: string;
-  _id: string;
-}
-
-const usersPath = path.join(import.meta.dirname, "../../data/users.json");
+import User from "../models/user.js";
 
 export const getUsers = async (_req: Request, res: Response) => {
-  try {
-    const data = await readFile(usersPath, { encoding: "utf-8" });
-    const users: User[] = JSON.parse(data);
-    res.send(users);
-  } catch {
-    res.status(500).send({ message: "Error al leer los usuarios" });
-  }
+  const users = await User.find({});
+  res.send(users);
 };
 
 export const getUserById = async (req: Request, res: Response) => {
-  try {
-    const data = await readFile(usersPath, { encoding: "utf-8" });
-    const users: User[] = JSON.parse(data);
-    const user = users.find((item) => item._id === req.params.userId);
+  const user = await User.findById(req.params.id);
 
-    if (!user) {
-      res.status(404).send({ message: "ID de usuario no encontrado" });
-      return;
-    }
-
-    res.send(user);
-  } catch {
-    res.status(500).send({ message: "Error al leer los usuarios" });
+  if (!user) {
+    throw Object.assign(new Error("No se encontró ningún usuario con ese id"), {
+      statusCode: 404,
+    });
   }
+
+  res.send(user);
+};
+
+export const getCurrentUser = async (req: Request, res: Response) => {
+  const user = await User.findById(req.user?._id);
+
+  if (!user) {
+    throw Object.assign(new Error("No se encontró ningún usuario con ese id"), {
+      statusCode: 404,
+    });
+  }
+
+  res.send(user);
+};
+
+export const createUser = async (req: Request, res: Response) => {
+  const { name, about, avatar } = req.body;
+  const user = await User.create({ name, about, avatar });
+  res.status(201).send(user);
+};
+
+export const updateProfile = async (req: Request, res: Response) => {
+  const { name, about } = req.body;
+  const user = await User.findByIdAndUpdate(
+    req.user?._id,
+    { name, about },
+    { new: true, runValidators: true },
+  );
+
+  if (!user) {
+    throw Object.assign(new Error("No se encontró ningún usuario con ese id"), {
+      statusCode: 404,
+    });
+  }
+
+  res.send(user);
+};
+
+export const updateAvatar = async (req: Request, res: Response) => {
+  const { avatar } = req.body;
+  const user = await User.findByIdAndUpdate(
+    req.user?._id,
+    { avatar },
+    { new: true, runValidators: true },
+  );
+
+  if (!user) {
+    throw Object.assign(new Error("No se encontró ningún usuario con ese id"), {
+      statusCode: 404,
+    });
+  }
+
+  res.send(user);
 };
